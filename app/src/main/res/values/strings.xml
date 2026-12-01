@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">StudyDeck</string>
+    <string name="nav_dashboard">Summary</string>
+    <string name="nav_courses">Folders</string>
+    <string name="nav_tasks">Deadlines</string>
+    <string name="nav_exams">Exams</string>
+    <string name="action_sign_in_google">Sign in with Google</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="auth_headline">Your semester, beautifully organized</string>
+    <string name="auth_subtitle">Subject folders, course materials, assignment deadlines, and exam schedules synced to your account.</string>
+    <string name="label_studied">Studied</string>
+    <string name="error_no_document_viewer">No app found to open this file or link.</string>
+</resources>

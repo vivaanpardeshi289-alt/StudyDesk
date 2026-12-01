@@ -1,0 +1,6 @@
+{
+  "name": "StudyDeck",
+  "description": "Material Expressive study organizer for subject-wise course materials, assignment deadlines, and upcoming exam schedules.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "Subject": {
+      "title": "Subject",
+      "description": "An academic subject folder created by the student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Subject folder display name (1-80 chars)." },
+        "code": { "type": "string", "description": "Course code such as CS 301 (0-24 chars)." },
+        "instructor": { "type": "string", "description": "Instructor name (0-60 chars)." },
+        "semester": { "type": "string", "description": "Term or semester label (0-40 chars)." },
+        "colorKey": {
+          "type": "string",
+          "enum": ["COBALT", "TERRACOTTA", "EMERALD", "PLUM", "OCHRE", "TEAL", "CRIMSON", "SLATE"],
+          "description": "Expressive color token key for the subject folder."
+        },
+        "credits": { "type": "integer", "description": "Course credit hours (0-20)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "code", "instructor", "semester", "colorKey", "credits", "createdAt", "updatedAt"]
+    },
+    "Material": {
+      "title": "Material",
+      "description": "Subject-wise course material with studied status and uploaded PDF/note metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subjectId": { "type": "string", "description": "Parent subject folder document ID." },
+        "title": { "type": "string", "description": "Material title (1-120 chars)." },
+        "category": {
+          "type": "string",
+          "enum": ["NOTES", "PDF", "SLIDES", "TEXTBOOK", "LINK", "PAPER", "VIDEO"],
+          "description": "Category of the study material."
+        },
+        "moduleTag": { "type": "string", "description": "Module or week tag such as Week 3 (0-40 chars)." },
+        "resourceUrl": { "type": "string", "description": "Web link or local document URI (0-1000 chars)." },
+        "attachmentName": { "type": "string", "description": "Uploaded PDF or note filename (0-160 chars)." },
+        "attachmentMimeType": { "type": "string", "description": "MIME type of uploaded file (0-100 chars)." },
+        "attachmentSizeLabel": { "type": "string", "description": "Formatted file size label (0-40 chars)." },
+        "summary": { "type": "string", "description": "Study notes or summary (0-4000 chars)." },
+        "studied": { "type": "boolean", "description": "Whether the student marked this item as Studied." },
+        "starred": { "type": "boolean", "description": "Whether the material is pinned/starred." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId", "subjectId", "title", "category", "moduleTag",
+        "resourceUrl", "attachmentName", "attachmentMimeType", "attachmentSizeLabel",
+        "summary", "studied", "starred", "createdAt", "updatedAt"
+      ]
+    },
+    "Assignment": {
+      "title": "Assignment",
+      "description": "Course assignment or coursework deadline.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subjectId": { "type": "string", "description": "Parent subject folder document ID." },
+        "title": { "type": "string", "description": "Assignment title (1-120 chars)." },
+        "description": { "type": "string", "description": "Details or submission notes (0-1000 chars)." },
+        "dueAtMillis": { "type": "integer", "description": "Epoch milliseconds for the due date and time." },
+        "priority": {
+          "type": "string",
+          "enum": ["LOW", "MEDIUM", "HIGH"],
+          "description": "Urgency priority level."
+        },
+        "completed": { "type": "boolean", "description": "Completion state of the assignment." },
+        "weightLabel": { "type": "string", "description": "Grade weight or points label (0-30 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "subjectId", "title", "description", "dueAtMillis", "priority", "completed", "weightLabel", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Scheduled exam, quiz, or practical assessment.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "subjectId": { "type": "string", "description": "Parent subject folder document ID." },
+        "title": { "type": "string", "description": "Exam title (1-120 chars)." },
+        "examType": {
+          "type": "string",
+          "enum": ["MIDTERM", "FINAL", "QUIZ", "PRACTICAL", "ORAL"],
+          "description": "Assessment format."
+        },
+        "examAtMillis": { "type": "integer", "description": "Epoch milliseconds for exam start time." },
+        "durationMinutes": { "type": "integer", "description": "Exam duration in minutes (5-600)." },
+        "location": { "type": "string", "description": "Room, hall, or seat number (0-100 chars)." },
+        "syllabusTopics": { "type": "string", "description": "Syllabus coverage or prep notes (0-1500 chars)." },
+        "prepared": { "type": "boolean", "description": "Whether student marked exam prep complete." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "subjectId", "title", "examType", "examAtMillis", "durationMinutes", "location", "syllabusTopics", "prepared", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/subjects/{subjectId}": {
+      "schema": { "$ref": "#/entities/Subject" },
+      "description": "User-owned academic subject folders."
+    },
+    "/users/{userId}/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/Material" },
+      "description": "User-owned subject-wise course materials."
+    },
+    "/users/{userId}/assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/Assignment" },
+      "description": "User-owned assignment deadlines."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "User-owned upcoming and past exam schedules."
+    }
+  }
+}

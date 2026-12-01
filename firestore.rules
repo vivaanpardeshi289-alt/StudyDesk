@@ -1,0 +1,200 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function subjectExists(userId, subjectId) {
+      return isValidId(subjectId) &&
+             exists(/databases/$(database)/documents/users/$(userId)/subjects/$(subjectId));
+    }
+
+    function isValidSubject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.code is string && data.code.size() <= 24 &&
+             data.instructor is string && data.instructor.size() <= 60 &&
+             data.semester is string && data.semester.size() <= 40 &&
+             data.colorKey in ['COBALT', 'TERRACOTTA', 'EMERALD', 'PLUM', 'OCHRE', 'TEAL', 'CRIMSON', 'SLATE'] &&
+             data.credits is int && data.credits >= 0 && data.credits <= 20;
+    }
+
+    function isValidMaterial(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in ['NOTES', 'PDF', 'SLIDES', 'TEXTBOOK', 'LINK', 'PAPER', 'VIDEO'] &&
+             data.moduleTag is string && data.moduleTag.size() <= 40 &&
+             data.resourceUrl is string && data.resourceUrl.size() <= 1000 &&
+             data.attachmentName is string && data.attachmentName.size() <= 160 &&
+             data.attachmentMimeType is string && data.attachmentMimeType.size() <= 100 &&
+             data.attachmentSizeLabel is string && data.attachmentSizeLabel.size() <= 40 &&
+             data.summary is string && data.summary.size() <= 4000 &&
+             data.studied is bool &&
+             data.starred is bool;
+    }
+
+    function isValidAssignment(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.description is string && data.description.size() <= 1000 &&
+             data.dueAtMillis is int && data.dueAtMillis > 0 &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.completed is bool &&
+             data.weightLabel is string && data.weightLabel.size() <= 30;
+    }
+
+    function isValidExam(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidId(data.subjectId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.examType in ['MIDTERM', 'FINAL', 'QUIZ', 'PRACTICAL', 'ORAL'] &&
+             data.examAtMillis is int && data.examAtMillis > 0 &&
+             data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 600 &&
+             data.location is string && data.location.size() <= 100 &&
+             data.syllabusTopics is string && data.syllabusTopics.size() <= 1500 &&
+             data.prepared is bool;
+    }
+
+    match /users/{userId}/subjects/{subjectId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(subjectId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'code', 'instructor', 'semester', 'colorKey', 'credits', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'code', 'instructor', 'semester', 'colorKey', 'credits', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidSubject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(subjectId) &&
+                       isValidSubject(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'instructor', 'semester', 'colorKey', 'credits', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(subjectId);
+    }
+
+    match /users/{userId}/materials/{materialId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(materialId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       incoming().keys().hasAll(['userId', 'subjectId', 'title', 'category', 'moduleTag', 'resourceUrl', 'attachmentName', 'attachmentMimeType', 'attachmentSizeLabel', 'summary', 'studied', 'starred', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subjectId', 'title', 'category', 'moduleTag', 'resourceUrl', 'attachmentName', 'attachmentMimeType', 'attachmentSizeLabel', 'summary', 'studied', 'starred', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidMaterial(incoming(), userId) &&
+                       subjectExists(userId, incoming().subjectId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(materialId) &&
+                       isValidMaterial(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['studied', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'updatedAt']) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'title', 'category', 'moduleTag', 'resourceUrl', 'attachmentName', 'attachmentMimeType', 'attachmentSizeLabel', 'summary', 'studied', 'starred', 'updatedAt']) &&
+                           subjectExists(userId, incoming().subjectId)
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(materialId);
+    }
+
+    match /users/{userId}/assignments/{assignmentId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(assignmentId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(assignmentId) &&
+                       incoming().keys().hasAll(['userId', 'subjectId', 'title', 'description', 'dueAtMillis', 'priority', 'completed', 'weightLabel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subjectId', 'title', 'description', 'dueAtMillis', 'priority', 'completed', 'weightLabel', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidAssignment(incoming(), userId) &&
+                       subjectExists(userId, incoming().subjectId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(assignmentId) &&
+                       isValidAssignment(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'title', 'description', 'dueAtMillis', 'priority', 'completed', 'weightLabel', 'updatedAt']) &&
+                           subjectExists(userId, incoming().subjectId)
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(assignmentId);
+    }
+
+    match /users/{userId}/exams/{examId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(examId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(examId) &&
+                       incoming().keys().hasAll(['userId', 'subjectId', 'title', 'examType', 'examAtMillis', 'durationMinutes', 'location', 'syllabusTopics', 'prepared', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'subjectId', 'title', 'examType', 'examAtMillis', 'durationMinutes', 'location', 'syllabusTopics', 'prepared', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidExam(incoming(), userId) &&
+                       subjectExists(userId, incoming().subjectId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(examId) &&
+                       isValidExam(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['prepared', 'updatedAt']) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subjectId', 'title', 'examType', 'examAtMillis', 'durationMinutes', 'location', 'syllabusTopics', 'prepared', 'updatedAt']) &&
+                           subjectExists(userId, incoming().subjectId)
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(examId);
+    }
+  }
+}
